@@ -57,6 +57,7 @@ export class MemStorage implements IStorage {
       id, 
       createdAt: new Date(),
       amount: insertDebt.amount.toString(),
+      isPaid: insertDebt.isPaid ?? false,
     };
     this.debts.set(id, debt);
     return debt;
