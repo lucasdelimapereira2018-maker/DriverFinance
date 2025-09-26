@@ -1,52 +1,28 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import DebtCard from "@/components/DebtCard";
-import type { Debt } from "@shared/finance-schema";
+import { useDebts, useUpdateDebt } from "@/hooks/useDebts";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Debts() {
-  //todo: remove mock functionality
-  const [debts] = useState<Debt[]>([
-    {
-      id: '1',
-      name: 'Financiamento do Carro',
-      amount: 850.00,
-      dueDate: '2025-10-15',
-      type: 'fixed',
-      isPaid: false,
-      priority: 1,
-    },
-    {
-      id: '2',
-      name: 'Cartão de Crédito',
-      amount: 420.50,
-      dueDate: '2025-10-05',
-      type: 'serasa',
-      isPaid: false,
-      priority: 2,
-    },
-    {
-      id: '3',
-      name: 'Seguro do Veículo',
-      amount: 120.00,
-      dueDate: '2025-09-20',
-      type: 'fixed',
-      isPaid: true,
-      priority: 1,
-    },
-    {
-      id: '4',
-      name: 'Empréstimo Pessoal',
-      amount: 1200.00,
-      dueDate: '2025-10-25',
-      type: 'serasa',
-      isPaid: false,
-      priority: 2,
-    }
-  ]);
+  const { data: debts = [], isLoading } = useDebts();
+  const updateDebt = useUpdateDebt();
+  const { toast } = useToast();
 
-  const handleMarkPaid = (id: string) => {
-    console.log('Mark debt as paid:', id);
+  const handleMarkPaid = async (id: string) => {
+    try {
+      await updateDebt.mutateAsync({ id, data: { isPaid: true } });
+      toast({
+        title: "Sucesso",
+        description: "Dívida marcada como paga!",
+      });
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao marcar dívida como paga",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleEdit = (id: string) => {

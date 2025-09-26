@@ -1,63 +1,48 @@
-import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, TrendingUp, AlertTriangle } from "lucide-react";
+import { Plus, TrendingUp } from "lucide-react";
 import DashboardStats from "./DashboardStats";
 import ProgressBar from "./ProgressBar";
 import DebtCard from "./DebtCard";
 import GoalCard from "./GoalCard";
 import DailyEntryForm from "./DailyEntryForm";
-import type { Debt, Goal } from "@shared/finance-schema";
+import { useDebts, useUpdateDebt } from "@/hooks/useDebts";
+import { useGoals, useUpdateGoal } from "@/hooks/useGoals";
+import { useDashboard } from "@/hooks/useDashboard";
+import { useCreateDailyRecord } from "@/hooks/useDailyRecords";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
-  //todo: remove mock functionality
-  const [debts] = useState<Debt[]>([
-    {
-      id: '1',
-      name: 'Financiamento do Carro',
-      amount: 850.00,
-      dueDate: '2025-10-15',
-      type: 'fixed',
-      isPaid: false,
-      priority: 1,
-    },
-    {
-      id: '2',
-      name: 'Cartão de Crédito',
-      amount: 420.50,
-      dueDate: '2025-10-05',
-      type: 'serasa',
-      isPaid: false,
-      priority: 2,
-    }
-  ]);
+  const { data: debts = [], isLoading: debtsLoading } = useDebts();
+  const { data: goals = [], isLoading: goalsLoading } = useGoals();
+  const { data: dashboardStats, isLoading: statsLoading } = useDashboard();
+  const updateDebt = useUpdateDebt();
+  const updateGoal = useUpdateGoal();
+  const createDailyRecord = useCreateDailyRecord();
+  const { toast } = useToast();
 
-  const [goals] = useState<Goal[]>([
-    {
-      id: '1',
-      name: 'Trocar de Carro',
-      targetAmount: 15000,
-      currentAmount: 8500,
-      deadline: '2025-12-31',
-      type: 'personal',
-    },
-    {
-      id: '2',
-      name: 'Viagem em Família',
-      targetAmount: 3000,
-      currentAmount: 1200,
-      deadline: '2025-07-15',
-      type: 'leisure',
-    }
-  ]);
-
-  const totalDebts = debts.reduce((sum, debt) => sum + debt.amount, 0);
-  const fixedDebtsTotal = debts.filter(d => d.type === 'fixed').reduce((sum, debt) => sum + debt.amount, 0);
-  const serasaDebtsTotal = debts.filter(d => d.type === 'serasa').reduce((sum, debt) => sum + debt.amount, 0);
+  const fixedDebtsTotal = debts.filter(d => d.type === 'fixed').reduce((sum, debt) => sum + parseFloat(debt.amount), 0);
+  const serasaDebtsTotal = debts.filter(d => d.type === 'serasa').reduce((sum, debt) => sum + parseFloat(debt.amount), 0);
+  const paidFixedDebts = debts.filter(d => d.type === 'fixed' && d.isPaid).reduce((sum, debt) => sum + parseFloat(debt.amount), 0);
+  const paidSerasaDebts = debts.filter(d => d.type === 'serasa' && d.isPaid).reduce((sum, debt) => sum + parseFloat(debt.amount), 0);
+  const totalGoalsAmount = goals.reduce((sum, goal) => sum + parseFloat(goal.currentAmount), 0);
+  const totalGoalsTarget = goals.reduce((sum, goal) => sum + parseFloat(goal.targetAmount), 0);
   
-  const handleMarkDebtPaid = (id: string) => {
-    console.log('Mark debt as paid:', id);
+  const handleMarkDebtPaid = async (id: string) => {
+    try {
+      await updateDebt.mutateAsync({ id, data: { isPaid: true } });
+      toast({
+        title: "Sucesso",
+        description: "Dívida marcada como paga!",
+      });
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao marcar dívida como paga",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleEditDebt = (id: string) => {
@@ -72,8 +57,33 @@ export default function Dashboard() {
     console.log('Edit goal:', id);
   };
 
-  const handleDailyEntrySubmit = (data: any) => {
-    console.log('Daily entry submitted:', data);
+  const handleDailyEntrySubmit = async (data: {
+    earnings: number;
+    expenses: number;
+    kmDriven?: number;
+    hoursWorked?: number;
+  }) => {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      await createDailyRecord.mutateAsync({
+        date: today,
+        earnings: data.earnings,
+        expenses: data.expenses || 0,
+        targetAmount: dashboardStats?.dailyTarget || 500,
+        kmDriven: data.kmDriven,
+        hoursWorked: data.hoursWorked,
+      });
+      toast({
+        title: "Sucesso",
+        description: "Registro diário salvo com sucesso!",
+      });
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao salvar registro diário",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -97,14 +107,16 @@ export default function Dashboard() {
       </div>
 
       {/* Daily Stats */}
-      <DashboardStats
-        dailyTarget={500}
-        todayEarnings={380}
-        monthlyProgress={67.5}
-        hoursWorked={8.5}
-        kmDriven={220}
-        fuelSpent={85.50}
-      />
+      {dashboardStats && (
+        <DashboardStats
+          dailyTarget={dashboardStats.dailyTarget}
+          todayEarnings={dashboardStats.todayEarnings}
+          monthlyProgress={dashboardStats.monthlyProgress}
+          hoursWorked={dashboardStats.hoursWorked}
+          kmDriven={dashboardStats.kmDriven}
+          fuelSpent={dashboardStats.todayExpenses}
+        />
+      )}
 
       {/* Progress Overview */}
       <Card className="hover-elevate">
@@ -116,20 +128,20 @@ export default function Dashboard() {
         </CardHeader>
         <CardContent className="space-y-4">
           <ProgressBar
-            current={800}
+            current={paidFixedDebts}
             target={fixedDebtsTotal}
             label="Dívidas Fixas"
             type="debt"
           />
           <ProgressBar
-            current={200}
+            current={paidSerasaDebts}
             target={serasaDebtsTotal}
             label="Dívidas Serasa"
             type="debt"
           />
           <ProgressBar
-            current={9700}
-            target={18000}
+            current={totalGoalsAmount}
+            target={totalGoalsTarget}
             label="Metas Pessoais"
             type="goal"
           />

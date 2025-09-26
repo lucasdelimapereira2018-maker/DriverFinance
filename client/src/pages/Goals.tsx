@@ -1,45 +1,13 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import GoalCard from "@/components/GoalCard";
-import type { Goal } from "@shared/finance-schema";
+import { useGoals, useUpdateGoal } from "@/hooks/useGoals";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Goals() {
-  //todo: remove mock functionality
-  const [goals] = useState<Goal[]>([
-    {
-      id: '1',
-      name: 'Trocar de Carro',
-      targetAmount: 15000,
-      currentAmount: 8500,
-      deadline: '2025-12-31',
-      type: 'personal',
-    },
-    {
-      id: '2',
-      name: 'Viagem em Família',
-      targetAmount: 3000,
-      currentAmount: 1200,
-      deadline: '2025-07-15',
-      type: 'leisure',
-    },
-    {
-      id: '3',
-      name: 'Celular Novo',
-      targetAmount: 1200,
-      currentAmount: 1200,
-      deadline: '2025-06-30',
-      type: 'personal',
-    },
-    {
-      id: '4',
-      name: 'Reserva de Emergência',
-      targetAmount: 5000,
-      currentAmount: 2300,
-      deadline: '2025-11-30',
-      type: 'personal',
-    }
-  ]);
+  const { data: goals = [], isLoading } = useGoals();
+  const updateGoal = useUpdateGoal();
+  const { toast } = useToast();
 
   const handleAddMoney = (id: string) => {
     console.log('Add money to goal:', id);
